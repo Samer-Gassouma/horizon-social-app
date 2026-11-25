@@ -1,0 +1,7 @@
+node_modules
+dist
+
+# backend runtime data (database, uploads, secret)
+server/data/
+
+.env

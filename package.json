@@ -1,0 +1,27 @@
+{
+  "name": "horizon-social",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview",
+    "server": "node --no-warnings server/index.js",
+    "server:dev": "node --no-warnings --watch --env-file=server/.env.dev server/index.js",
+    "seed": "node --no-warnings server/seed.js",
+    "test:server": "node --no-warnings --test server/test/api.test.js"
+  },
+  "dependencies": {
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1"
+  },
+  "devDependencies": {
+    "@types/react": "^18.3.1",
+    "@types/react-dom": "^18.3.1",
+    "@vitejs/plugin-react": "^4.3.1",
+    "vite": "^5.4.2"
+  },
+  "engines": {
+    "node": ">=22.13"
+  }
+}
