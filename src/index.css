@@ -83,6 +83,7 @@ input,textarea{cursor:text;outline:none}
 .mini:disabled{opacity:.45;cursor:not-allowed}
 .signout{background:#fff;color:var(--accent);box-shadow:var(--shadow)}
 .rb{font-size:10.5px;font-weight:600;border-radius:999px;padding:2px 9px}
+.vb{background:#e7f6ee;color:#1f7a4d;border:1px solid rgba(31,122,77,.25);margin-left:4px}
 .link{color:var(--accent);font-weight:600;text-decoration:underline;text-underline-offset:3px}
 
 /* posts */

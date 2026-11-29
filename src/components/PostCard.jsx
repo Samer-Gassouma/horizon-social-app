@@ -25,7 +25,7 @@ function PostCard({ p, byId, meId, act, fresh, onUser, canMod = false }) {
       <header className="post-head">
         <button className="avbtn" onClick={() => onUser && onUser(a.id)} aria-label={"View " + a.name + "'s profile"}><Avatar u={a} /></button>
         <div>
-          <div className="post-user"><button className="uname" onClick={() => onUser && onUser(a.id)}>{a.name}</button><Role r={a.role} /></div>
+          <div className="post-user"><button className="uname" onClick={() => onUser && onUser(a.id)}>{a.name}</button><Role r={a.role} v={a.verified} /></div>
           <div className="muted small">{timeAgo(p.at)}{orig ? " • shared a post" : ""}{p.edited ? " • edited" : ""}</div>
         </div>
         {(mineP || canMod) && mode === "view" && (
@@ -80,7 +80,7 @@ function PostCard({ p, byId, meId, act, fresh, onUser, canMod = false }) {
       {p.sharedFrom && !orig && <div className="shared gone">The original post was deleted.</div>}
       {orig && (
         <div className="shared">
-          <div className="post-user">{oa.name}<Role r={oa.role} /></div>
+          <div className="post-user">{oa.name}<Role r={oa.role} v={oa.verified} /></div>
           <p className="post-text" style={{ margin: "8px 0 0" }}>{orig.text}</p>
           {orig.media && <div style={{ marginTop: 10 }}><Media m={orig.media} /></div>}
         </div>
