@@ -21,7 +21,7 @@ function Auth({ onSignIn, onSignUp }) {
     if (mode === "up" && !f.name.trim()) return setErr("Enter your full name.");
     if (!/^\S+@\S+\.\S+$/.test(f.email.trim())) return setErr("Enter a valid email address.");
     if (mode === "in" && !f.password) return setErr("Enter your password.");
-    if (mode === "up" && f.password.length < 6) return setErr("Password must be at least 6 characters.");
+    if (mode === "up" && f.password.length < 8) return setErr("Password must be at least 8 characters.");
     if (mode === "up" && !f.detail.trim()) return setErr(ROLES[role].field + " is required.");
     setBusy(true); setErr("");
     try { setErr((await (mode === "in" ? onSignIn(f) : onSignUp({ ...f, role }))) || ""); }
@@ -67,7 +67,7 @@ function Auth({ onSignIn, onSignUp }) {
             </>
           )}
           {mode === "in" && <label className="fld">Email<input id="f-email" className="inp" type="email" value={f.email} onChange={set("email")} onKeyDown={enter} /></label>}
-          <label className="fld">Password{mode === "up" && <small className="muted"> (6 characters min.)</small>}<input id="f-pass" className="inp" type="password" value={f.password} onChange={set("password")} onKeyDown={enter} /></label>
+          <label className="fld">Password{mode === "up" && <small className="muted"> (8 characters min.)</small>}<input id="f-pass" className="inp" type="password" value={f.password} onChange={set("password")} onKeyDown={enter} /></label>
           {mode === "up" && role && (
             <label className="fld">{ROLES[role].field}<input id="f-detail" className="inp" value={f.detail} onChange={set("detail")} onKeyDown={enter} /></label>
           )}

@@ -4,6 +4,8 @@ export const ROLES = {
   student: { label: "Student", field: "Major", color: "#2b7bf0", text: "#ffffff" },
   staff: { label: "Staff", field: "Role in administration", color: "#eef2fb", text: "#43527d" },
   teacher: { label: "Teacher", field: "Speciality", color: "#dbe8ff", text: "#1d62d1" },
+  admin: { label: "Admin", field: "Role in administration", color: "#1d2b4f", text: "#ffffff" },
+  pending: { label: "Pending", field: "Detail", color: "#f1f3f8", text: "#7a849e" }, // e-mail not confirmed yet
 };
 export const COLORS = ["#e8a48c", "#2b7a8c", "#7a4a3a", "#b57a5a", "#5a7ab5", "#8a9a4a"];
 export const M = 60000;

@@ -7,7 +7,8 @@ import Role from './components/Role'
 import Auth from './components/Auth'
 import Compose from './components/Compose'
 import PostCard from './components/PostCard'
-import { get, post, patch, del, setToken, getToken, setAuthLostHandler, openEvents } from './api'
+import { get, post, patch, del, setToken, setAuthLostHandler, openEvents, refreshSession, logout } from './api'
+import VerifyEmail from './components/VerifyEmail'
 import { ROLES, timeAgo, readImage, mediaPayload, unknownUser } from './lib/util'
 
 const PAGE = 30;
@@ -26,7 +27,7 @@ function App() {
 
   // ── session + data (everything comes from the API) ──
   const [me, setMe] = useState(null);
-  const [booting, setBooting] = useState(!!getToken());
+  const [booting, setBooting] = useState(true);
   const [users, setUsers] = useState([]);           // cache of every member we have seen
   const usersRef = useRef([]); usersRef.current = users;
   const [conns, setConns] = useState([]);           // ids of my connections
@@ -145,11 +146,18 @@ function App() {
     setCommunities([]); setGroups([]); setSpacePosts([]); setViewGroup(null); setChat(null); setEdit(null);
     setQ(""); setChip("all"); setTab("all"); setPage("feed"); setViewId(null); setFresh([]); setDelPw(null);
   };
-  const signOut = () => { setToken(null); resetAll(); };
+  const signOut = () => { logout(); resetAll(); };
   useEffect(() => {
     setAuthLostHandler(() => { setToken(null); resetAll(); setToast("Your session expired. Please sign in again."); });
-    if (!getToken()) return;
-    get('/auth/me').then((u) => { remember(u); setMe(u); }).catch(() => setToken(null)).finally(() => setBooting(false));
+    // The e-mail link opens /?verify=<token>: confirm it, then clean the URL.
+    const params = new URLSearchParams(window.location.search);
+    const vt = params.get("verify");
+    const confirm = vt
+      ? post('/auth/verify', { token: vt }).then(() => setToast("E-mail confirmed. Welcome to Horizon!")).catch((e) => setToast(e.message))
+        .finally(() => window.history.replaceState(null, "", window.location.pathname))
+      : Promise.resolve();
+    // Silent sign-in from the httpOnly refresh cookie (no token is kept in localStorage).
+    confirm.then(() => refreshSession()).then((r) => { if (r) { remember(r.user); setMe(r.user); } }).finally(() => setBooting(false));
   }, []);
   const startSession = (r, first, msg) => { setToken(r.token); remember(r.user); setMe(r.user); setPage(first); setToast(msg); };
   const signIn = async ({ email, password }) => {
@@ -159,12 +167,12 @@ function App() {
   const signUp = async (f) => {
     try {
       startSession(await post('/auth/signup', { name: f.name.trim(), email: f.email.trim(), password: f.password, role: f.role, detail: f.detail.trim() }),
-        "profile", "Welcome! Your profile is ready, complete it and then find people to connect with.");
+        "profile", "Account created. Check your school e-mail to confirm it.");
     } catch (e) { return e.message; }
   };
 
-  // first load once signed in
-  const myId = me && me.id;
+  // first load once signed in (and once the school e-mail is confirmed)
+  const myId = me && me.verified ? me.id : null;
   useEffect(() => {
     if (!myId) return;
     run(() => Promise.all([loadConns(), loadInvites(), loadDirectory(), loadConvs(), loadCommunities(), loadGroups()]));
@@ -381,13 +389,13 @@ function App() {
   };
   const removePhoto = () => saveProfile({ photo: null }, "Photo removed");
   const changePassword = () => run(async () => {
-    if (pw.next.length < 6) return setToast("New password must be at least 6 characters.");
+    if (pw.next.length < 8) return setToast("New password must be at least 8 characters.");
     const r = await post('/auth/password', { current: pw.cur, next: pw.next });
     setToken(r.token); setPw({ cur: "", next: "" }); setToast("Password changed");
   });
   const deleteAccount = () => run(async () => {
     await del('/users/me', { password: delPw });
-    setToken(null); resetAll(); setToast("Your account was deleted.");
+    await logout(); resetAll(); setToast("Your account was deleted.");
   });
 
   // ── communities / groups actions ──
@@ -424,6 +432,13 @@ function App() {
       <div className="app">
         {toast && <div className="toast" role="status">{toast}</div>}
         <Auth onSignIn={signIn} onSignUp={signUp} />
+      </div>
+    );
+  if (!me.verified)
+    return (
+      <div className="app">
+        {toast && <div className="toast" role="status">{toast}</div>}
+        <VerifyEmail me={me} notify={setToast} onSignOut={signOut} onVerified={(u) => { remember(u); setMe(u); setToast("E-mail confirmed. Welcome to Horizon!"); }} />
       </div>
     );
 
@@ -722,7 +737,7 @@ function App() {
                 {people.map((u) => (
                   <div className="pcard" key={u.id}>
                     <button className="who" onClick={() => openProfile(u.id)} aria-label={"View " + u.name + "'s profile"}><Avatar u={u} size={60} /><strong>{u.name}</strong></button>
-                    <Role r={u.role} />
+                    <Role r={u.role} v={u.verified} />
                     <span className="muted small">{ROLES[u.role].field}: {u.detail || "—"}</span>
                     <ConnBtn u={u} />
                     {conns.includes(u.id) && <button className="mini" onClick={() => openChat(u.id)}><Icon n="message" s={14} /> Message</button>}
@@ -755,7 +770,7 @@ function App() {
                     <div className="thead">
                       <button className="back" onClick={() => setChat(null)} aria-label="Back"><Icon n="back" s={22} /></button>
                       <Avatar u={cu} size={40} />
-                      <div><button className="uname" onClick={() => openProfile(cu.id)}><strong>{cu.name}</strong></button><div><Role r={cu.role} /></div></div>
+                      <div><button className="uname" onClick={() => openProfile(cu.id)}><strong>{cu.name}</strong></button><div><Role r={cu.role} v={cu.verified} /></div></div>
                     </div>
                     <div className="tmsgs" ref={tref}>
                       {thread.map((m) => (
@@ -782,7 +797,7 @@ function App() {
                 <Avatar u={vu} size={84} />
                 <div style={{ flex: 1, minWidth: 0 }}>
                   <h2>{vu.name}</h2>
-                  <Role r={vu.role} />
+                  <Role r={vu.role} v={vu.verified} />
                   <div className="muted" style={{ marginTop: 6 }}>{ROLES[vu.role].field}: {vu.detail || "—"}</div>
                   <div className="kpis"><span><b>{vconns.length}</b><small className="muted">Connections</small></span><span><b>{vposts.length}</b><small className="muted">Posts</small></span></div>
                 </div>
@@ -808,7 +823,7 @@ function App() {
                 </div>
                 <div style={{ flex: 1, minWidth: 0 }}>
                   <h2>{me.name}</h2>
-                  <Role r={me.role} />
+                  <Role r={me.role} v={me.verified} />
                   <div className="muted" style={{ marginTop: 6 }}>{ROLES[me.role].field}: {me.detail || "—"}</div>
                   <div className="kpis"><span><b>{conns.length}</b><small className="muted">Connections</small></span><span><b>{mine.length}</b><small className="muted">Posts</small></span></div>
                 </div>
