@@ -35,6 +35,8 @@ function buildRouter() {
   }
 
   require('./auth')(add);
+  require('./messages')(add);
+  require('./events')(add);
 
   // unknown path -> 404, known path with another method -> 405
   router.use((req, _res, next) => next(defs.some((d) => d.re.test(req.path)) ? new HttpError(405, 'Method not allowed.') : notFound()));
