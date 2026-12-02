@@ -35,7 +35,11 @@ function buildRouter() {
   }
 
   require('./auth')(add);
+  require('./users')(add);
+  require('./connections')(add);
+  require('./posts')(add);
   require('./messages')(add);
+  require('./spaces')(add);
   require('./events')(add);
 
   // unknown path -> 404, known path with another method -> 405
