@@ -1,72 +1,102 @@
-# Horizon Social Network — Vite + React
+# Horizon Social — campus network (Vite + React + Node.js)
 
-## Setup
+Students, teachers and staff of Horizon follow each other, post, message in real time, and meet in communities and groups.
+Plain JavaScript everywhere: React 18 + Vite on the front, Node.js (Express) on the back, PostgreSQL for data, Redis for real time and limits.
+
+## Quick start (everything in Docker)
+
+```bash
+cp .env.example .env
+# edit .env: set JWT_SECRET (openssl rand -hex 32) and POSTGRES_PASSWORD
+# for a demo: SEED_DEMO=1 and OPEN_DOMAINS=horizon.edu
+docker compose up --build
+```
+Open http://localhost:8080 — demo login `demo@horizon.edu` / `horizon123` (with `SEED_DEMO=1`).
+Without `RESEND_API_KEY`, verification e-mails are printed in the logs: `docker compose logs api | grep verify=`.
+
+End-to-end check of a running stack (signup → verify → login → refresh → post → real-time message):
+```bash
+node scripts/smoke.mjs
+```
+
+## Local development (hot reload)
 
 ```bash
 npm install
-npm run dev
+docker run -d --name hz-pg -e POSTGRES_USER=horizon -e POSTGRES_PASSWORD=horizon -e POSTGRES_DB=horizon -p 5432:5432 postgres:17-alpine
+npm run server:dev     # API on :3001, migrates + demo data (server/.env.dev); Redis optional in dev
+npm run dev            # Vite on http://localhost:5173 (proxies /api and /uploads)
 ```
 
-Then open http://localhost:5173
+| Command | What it does |
+|---|---|
+| `npm run migrate` | apply new SQL migrations (`server/db/migrations`) |
+| `npm run seed` | demo data into an empty database |
+| `npm test` | 25 API tests (needs Postgres: `TEST_DATABASE_URL`, optional `REDIS_URL`) |
+| `npm run lint` | ESLint |
+| `npm run build` | production frontend in `dist/` |
 
-## Sign in (mock)
-- Email: `demo@horizon.edu` + any password → Mike Johnson
-- Any unknown email → creates a new starter profile
+Tests use their own database: `createdb horizon_test`, then
+`TEST_DATABASE_URL=postgres://horizon:horizon@127.0.0.1:5432/horizon_test REDIS_URL=redis://127.0.0.1:6379 npm test`.
+
+## Architecture
+
+```mermaid
+flowchart LR
+  B[Browser<br/>React + Vite build] -->|HTTPS| N[nginx<br/>static files · /uploads · reverse proxy · SSE]
+  N -->|/api round-robin| A1[Node API #1]
+  N -->|/api| A2[Node API #2]
+  A1 & A2 -->|SQL, parameterized| P[(PostgreSQL<br/>11 tables + auth)]
+  A1 & A2 <-->|pub/sub · tickets · rate limits · cache| R[(Redis)]
+  A1 & A2 -->|files| S[(Local volume<br/>or S3 / Cloudflare R2)]
+  A1 & A2 -->|verification mail| M[Resend<br/>or console]
+```
+
+- **Stateless API**: no session in memory. Any replica can serve any request: tokens are JWT, SSE tickets and rate-limit counters live in Redis, and real-time events are published on Redis so the replica holding your stream delivers them.
+- **Real time**: Server-Sent Events. A message posted on replica 1 reaches a user connected to replica 2 (tested).
+- **Health**: `/healthz` (alive) and `/readyz` (Postgres + Redis OK). On `SIGTERM` the API fails `/readyz`, closes streams, drains requests and closes its pools (graceful shutdown).
+- **Logs**: JSON (pino), auth headers and cookies redacted.
+
+## Configuration
+All settings are environment variables; see [`.env.example`](.env.example) for the full list with comments.
+
+| Variable | Needed | Meaning |
+|---|---|---|
+| `JWT_SECRET` | prod | signs access tokens; same value on every replica |
+| `DATABASE_URL` | yes | PostgreSQL connection string |
+| `REDIS_URL` | prod | Redis (without it: in-memory, one process only) |
+| `APP_URL`, `CORS_ORIGINS` | yes | public URL (e-mail links) and allowed browser origins |
+| `RESEND_API_KEY`, `MAIL_FROM` | prod | send real e-mails (otherwise logged) |
+| `OPEN_DOMAINS`, `ADMIN_EMAILS` | no | extra sign-up domains; e-mails that become admin |
+| `S3_BUCKET`, `S3_ENDPOINT`, `S3_PUBLIC_URL`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY` | no | store uploads on S3 / R2 instead of the local volume |
+| `MODERATION_PROVIDER` | no | `none` (default) or `nsfwjs` |
+| `ACCESS_TTL_MIN`, `REFRESH_TTL_DAYS`, `RATE_MAX`, `AUTH_RATE_MAX`, `LOGIN_MAX_FAILS`, `LOGIN_LOCK_MIN`, `MAX_BODY_MB` | no | tuning (defaults 15, 30, 600, 10, 5, 15, 32) |
+
+## Security notes
+
+- **Sign-up rule**: the school e-mail domain decides the role (`@horizon-university.tn` → student, `@horizon-tech.tn` → teacher or staff). The role is granted **only after the e-mail is confirmed** (single-use link, 24 h, only its SHA-256 is stored). Until then the account can only see its own status.
+- **Verified badge**: shown next to the role for every user with a confirmed school e-mail.
+- **Sessions**: 15-minute JWT access token kept in memory by the app (not in localStorage). Refresh token in an `httpOnly`, `Secure`, `SameSite=Strict` cookie scoped to `/api/auth`, stored hashed, **rotated on every use**; re-using an old one revokes the whole session (theft detection). "Log out everywhere" and password changes revoke every token.
+- **Passwords**: scrypt with a random salt; constant-time compare; same timing for unknown e-mails.
+- **Brute force**: per-IP limits (all API calls; stricter on sign-in / sign-up / verify) and a 15-minute lock after 5 wrong passwords on one account. Shared through Redis, so they hold across replicas.
+- **CSRF**: cookie endpoints require an allowed `Origin` on top of `SameSite=Strict`. Everything else uses the `Authorization` header, which browsers never send by themselves.
+- **Input**: zod schemas on every body, query and URL parameter; body size limits per route; parameterized SQL only.
+- **Uploads**: type checked by magic bytes (no SVG/HTML), size limits, images re-encoded with sharp (EXIF/GPS removed, decompression-bomb limit), random file names, served with `nosniff` and a sandbox CSP from a volume outside the app folder (or S3/R2).
+- **Moderation**: every avatar and post image goes through a moderation hook (`server/lib/moderation.js`). The default provider accepts everything (**TODO before opening to everyone**); `MODERATION_PROVIDER=nsfwjs` turns on a local nudity classifier, and a cloud API fits the same interface. Rejected images get a 422.
+- **Headers**: helmet (CSP, HSTS in production, frame-ancestors none, no-referrer), strict CORS allowlist, no `X-Powered-By`.
+- **Errors**: one central handler; clients get `{ "error": "..." }`, never a stack trace.
+- **Why no selfie / face verification**: dating apps verify faces because strangers meet. Horizon is a closed campus network where the school e-mail already proves who you are. Face matching would mean collecting biometric data (sensitive data under GDPR and Tunisian data-protection law), extra cost and new failure cases, for little gain. The e-mail Verified badge plus image moderation and reporting cover the real risks.
 
 ## Project structure
 
 ```
-src/
-  components/
-    Avatar.jsx       — user avatar circle with photo or initials
-    Auth.jsx         — sign in / sign up page
-    Compose.jsx      — post composer (text + image/video upload)
-    Icon.jsx         — SVG icon system
-    Lightbox.jsx     — fullscreen image/video viewer
-    Logo.jsx         — Horizon logo
-    Media.jsx        — post media (4:5 portrait or 5:4 landscape)
-    PostCard.jsx     — full post card with likes, comments, menu
-    Role.jsx         — role badge (Student / Staff / Teacher)
-  data/
-    mockData.js      — seed users, posts, avatars, images, videos
-  App.jsx            — main app: routing, state, feed, people, messages
-  index.css          — glass UI design system
-  main.jsx           — React entry point
-public/
-  logo.png           — Horizon University logo
-  pipeline.mp4       — sample video post (4:5)
-  training.mp4       — sample video post (5:4)
-```
-
-## Run (frontend + backend)
-Needs Node 22.13+.
-```bash
-npm install
-npm run server:dev   # terminal 1: API on :3001 with demo data
-npm run dev          # terminal 2: frontend on :5173 (proxies /api and /uploads)
-```
-Open http://localhost:5173 and sign in with `demo@horizon.edu` / `horizon123` (also `sara@`, `youssef@`, `amira@`, `karim@`, `nour@`, `hedi@`, `lina@horizon.edu`).
-
-The frontend talks to the real API: sign-up/sign-in with a saved session, feed (30 s refresh), likes, comments, edit/delete/share, photo/video upload, invitations, live messages and invites (SSE), communities, groups (private groups: only the owner adds members), profile, password change and account deletion.
-
-## Sign-up rule (role from the e-mail)
-- `name@horizon-university.tn` → **Student** (automatic)
-- `name@horizon-tech.tn` → **Teacher** or **Staff** (the person picks)
-- any other domain is refused (the demo domain `horizon.edu` only works when `SEED_DEMO=1`, or via `OPEN_DOMAINS`). The server enforces this, the sign-up form just mirrors it.
-
-## Production
-```bash
-npm run build && npm run server      # one port serves API + built frontend
-# or
-docker compose up --build            # data kept in the horizon-data volume
-```
-Copy `.env.example` and set a secret `AUTH_SECRET`. Do not set `SEED_DEMO=1` in production. API docs: `server/README.md`.
-
-## Project structure
-```
-src/api.js        — API client (token, errors, SSE)
-src/lib/util.js   — roles, time, image/video helpers
-src/components/   — Auth, Compose, PostCard, Media, Lightbox, Avatar, Role, Icon, Logo
-src/App.jsx       — pages: feed, communities, groups, people, messages, profiles
-server/           — Node + SQLite backend (no dependencies)
+src/                 React app (Vite)
+  api.js             API client: silent token refresh, SSE
+  components/        Auth, VerifyEmail, PostCard, Role (+ Verified badge), ...
+server/              Node API (see server/README.md for every endpoint)
+deploy/nginx.conf    reverse proxy, static files, SSE settings
+docker-compose.yml   nginx + 2 API replicas + PostgreSQL + Redis
+Dockerfile           multi-stage: api image and web (nginx) image
+.github/workflows/   CI: lint, tests on Postgres + Redis, build, docker images
+scripts/smoke.mjs    end-to-end smoke test
 ```
