@@ -1,0 +1,77 @@
+# Full stack: nginx -> 2x Node API -> PostgreSQL + Redis.
+#   cp .env.example .env   (set JWT_SECRET and POSTGRES_PASSWORD)
+#   docker compose up --build
+#   open http://localhost:8080
+name: horizon
+
+services:
+  postgres:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: horizon
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+      POSTGRES_DB: horizon
+    volumes: [pgdata:/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U horizon -d horizon"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    restart: unless-stopped
+
+  redis:
+    image: redis:7-alpine
+    command: ["redis-server", "--save", "", "--appendonly", "no", "--maxmemory", "128mb", "--maxmemory-policy", "allkeys-lru"]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    restart: unless-stopped
+
+  api:
+    build: { context: ., target: api }
+    image: horizon-api:local
+    deploy:
+      replicas: 2
+    environment:
+      NODE_ENV: production
+      JWT_SECRET: ${JWT_SECRET:?set JWT_SECRET in .env}
+      DATABASE_URL: postgres://horizon:${POSTGRES_PASSWORD}@postgres:5432/horizon
+      REDIS_URL: redis://redis:6379
+      APP_URL: ${APP_URL:-http://localhost:8080}
+      CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:8080}
+      TRUST_PROXY: "1"
+      COOKIE_SECURE: ${COOKIE_SECURE:-0}   # set 1 once nginx serves HTTPS
+      RESEND_API_KEY: ${RESEND_API_KEY:-}
+      MAIL_FROM: ${MAIL_FROM:-Horizon <no-reply@example.com>}
+      OPEN_DOMAINS: ${OPEN_DOMAINS:-}
+      ADMIN_EMAILS: ${ADMIN_EMAILS:-}
+      SEED_DEMO: ${SEED_DEMO:-0}
+      MODERATION_PROVIDER: ${MODERATION_PROVIDER:-none}
+      S3_BUCKET: ${S3_BUCKET:-}
+      S3_REGION: ${S3_REGION:-auto}
+      S3_ENDPOINT: ${S3_ENDPOINT:-}
+      S3_PUBLIC_URL: ${S3_PUBLIC_URL:-}
+      S3_ACCESS_KEY_ID: ${S3_ACCESS_KEY_ID:-}
+      S3_SECRET_ACCESS_KEY: ${S3_SECRET_ACCESS_KEY:-}
+      UPLOAD_DIR: /data/uploads
+    volumes: [uploads:/data/uploads]
+    depends_on:
+      postgres: { condition: service_healthy }
+      redis: { condition: service_healthy }
+    stop_grace_period: 15s
+    restart: unless-stopped
+
+  web:
+    build: { context: ., target: web }
+    image: horizon-web:local
+    ports: ["${WEB_PORT:-8080}:80"]
+    volumes: [uploads:/data/uploads:ro]
+    depends_on:
+      api: { condition: service_healthy }
+    restart: unless-stopped
+
+volumes:
+  pgdata:
+  uploads:
