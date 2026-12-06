@@ -252,3 +252,83 @@ button:focus-visible{outline:3px solid rgba(43,123,240,.5);outline-offset:2px}
 .inv{display:flex;align-items:center;gap:12px;padding:10px 0;flex-wrap:wrap}.inv+.inv{border-top:1px solid var(--line)}
 .inv .grow{flex:1;min-width:150px}.inv .grow .uname{display:block}.inv .grow span{display:block}
 @media(prefers-reduced-motion:reduce){.live::before,.post.fresh{animation:none}}
+
+/* ---------- phones (≤ 600px): compact, readable, one column ---------- */
+@media(max-width:600px){
+ .app{padding:10px 12px 104px}
+ .brand img{height:36px!important}
+ /* phones with a notch / Dynamic Island: keep the top bar below it (needs viewport-fit=cover) */
+ .topbar{padding-top:env(safe-area-inset-top,0px)}
+ .topbar{margin-bottom:12px}
+ .search{padding:11px 16px}
+ .feed{padding:14px 12px 18px;border-radius:18px}
+ .post{border-radius:16px}
+ .invites{padding:12px 14px}
+ .inv{gap:10px}
+ .pacts,.pbadges{display:contents} /* desktop: buttons and badges stay direct children of the card */
+
+/* people: list rows (avatar | name, role, detail | action) instead of tall centered cards */
+ .people{gap:10px}
+ .pcard{display:grid;grid-template-columns:52px minmax(0,1fr) auto;column-gap:12px;row-gap:3px;align-items:center;
+        text-align:left;padding:12px 14px;border-radius:18px}
+ .pcard>.who{display:contents}
+ .pcard>.who .avatar{grid-column:1;grid-row:1/span 3;width:52px!important;height:52px!important}
+ .pcard>.who strong{grid-column:2;grid-row:1;font-size:16px}
+ .pcard>.pbadges{display:flex;flex-wrap:wrap;gap:4px;grid-column:2;grid-row:2}
+ .pcard>.pbadges .vb{margin-left:0}
+ .pcard>.muted{grid-column:2;grid-row:3}
+ .pacts{grid-column:3;grid-row:1/span 3;justify-self:end;display:flex;flex-direction:column;gap:6px;align-items:flex-end}
+ /* messages: full-height chat above the tab bar */
+ .thread{height:calc(100dvh - 190px);min-height:360px}
+ .tabbar.hide{display:none}
+ .tabbar button{min-width:0;flex:1;padding:4px 2px}
+ .composer input{font-size:16px} /* no zoom on focus in iOS */
+ .inp{font-size:16px}
+}
+
+/* invitations on phones: avatar | name on one line, the two buttons on the next */
+@media(max-width:600px){
+ .inv{display:grid;grid-template-columns:44px minmax(0,1fr);column-gap:12px;row-gap:8px;align-items:center}
+ .inv>.btnrow{grid-column:2;margin-left:0;justify-content:flex-start}
+}
+
+/* invitations on phones: one compact line per invitation (avatar | name | Accept Decline) */
+@media(max-width:600px){
+ .invites{padding:12px 14px;margin-bottom:12px}
+ .inv{grid-template-columns:40px minmax(0,1fr) auto;row-gap:0;padding:8px 0}
+ .inv>.btnrow{grid-column:3;grid-row:1;flex-wrap:nowrap}
+ .inv .btnrow .mini{padding:7px 12px}
+ .chips{gap:6px;margin-bottom:12px}
+ .chips button{padding:7px 14px}
+ /* people rows: avatar (2 rows) | name + badges ... action */
+ .pcard{grid-template-columns:52px minmax(0,1fr) auto;padding:12px 14px}
+ .pcard>.who .avatar{grid-row:1/span 3}
+ .pcard>.who strong{grid-column:2;grid-row:1}
+ .pcard>.pbadges{grid-column:2;grid-row:2}
+ .pcard>.pdetail{grid-column:2;grid-row:3;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+ .pcard>.pacts{grid-row:1/span 3}
+}
+
+@media(max-width:600px){
+ .inv .btnrow .mini{padding:7px 10px;font-size:13px}
+ .pcard>.pacts .mini{padding:7px 11px;font-size:13px;white-space:nowrap}
+}
+
+@media(max-width:600px){
+ .post-user{flex-wrap:nowrap;gap:6px}
+ .post-user .uname{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+ .post-user .rb{white-space:nowrap;flex:none}
+ .post-user .vb{margin-left:0}
+ .inv .grow{min-width:0}
+ .inv .grow span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+}
+
+@media(max-width:600px){
+ /* people rows waiting for an answer: the two buttons drop under the text, so the name keeps its width */
+ .pcard:has(.inv-acts){grid-template-columns:52px minmax(0,1fr)}
+ .pcard:has(.inv-acts)>.pacts{grid-column:2;grid-row:4;justify-self:start;flex-direction:row;margin-top:6px}
+}
+
+@media(max-width:600px){
+ .inv .grow span.inv-detail{display:none} /* "Teacher · 1h ago" fits on one line next to the buttons */
+}
