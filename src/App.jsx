@@ -466,7 +466,7 @@ function App() {
     const inc = incFrom(u.id);
     if (inc)
       return (
-        <span className="btnrow">
+        <span className="btnrow inv-acts">
           <button className="mini ok" onClick={() => acceptInvite(inc.id)}>Accept</button>
           <button className="mini on" onClick={() => declineInvite(inc.id)}>Decline</button>
         </span>
@@ -484,7 +484,7 @@ function App() {
             <button className="avbtn" onClick={() => openProfile(u.id)} aria-label={"View " + u.name + "'s profile"}><Avatar u={u} size={44} /></button>
             <div className="grow">
               <button className="uname" onClick={() => openProfile(u.id)}>{u.name}</button>
-              <span className="muted small">{ROLES[u.role].label} · {u.detail || "—"} · {timeAgo(r.at)}</span>
+              <span className="muted small">{ROLES[u.role].label}<span className="inv-detail"> · {u.detail || "—"}</span> · {timeAgo(r.at)}</span>
             </div>
             <div className="btnrow">
               <button className="mini ok" onClick={() => acceptInvite(r.id)}>Accept</button>
@@ -737,10 +737,12 @@ function App() {
                 {people.map((u) => (
                   <div className="pcard" key={u.id}>
                     <button className="who" onClick={() => openProfile(u.id)} aria-label={"View " + u.name + "'s profile"}><Avatar u={u} size={60} /><strong>{u.name}</strong></button>
-                    <Role r={u.role} v={u.verified} />
-                    <span className="muted small">{ROLES[u.role].field}: {u.detail || "—"}</span>
-                    <ConnBtn u={u} />
-                    {conns.includes(u.id) && <button className="mini" onClick={() => openChat(u.id)}><Icon n="message" s={14} /> Message</button>}
+                    <div className="pbadges"><Role r={u.role} v={u.verified} /></div>
+                    <span className="muted small pdetail">{u.detail || "—"}</span>
+                    <div className="pacts">
+                      <ConnBtn u={u} />
+                      {conns.includes(u.id) && <button className="mini" onClick={() => openChat(u.id)}><Icon n="message" s={14} /> Message</button>}
+                    </div>
                   </div>
                 ))}
               </div>
@@ -855,7 +857,7 @@ function App() {
               <div className="panel">
                 <strong>Change password</strong>
                 <label className="fld">Current password<input className="inp" type="password" autoComplete="current-password" value={pw.cur} onChange={(e) => setPw({ ...pw, cur: e.target.value })} /></label>
-                <label className="fld">New password <small className="muted">(6 characters min.)</small><input className="inp" type="password" autoComplete="new-password" value={pw.next} onChange={(e) => setPw({ ...pw, next: e.target.value })} /></label>
+                <label className="fld">New password <small className="muted">(8 characters min.)</small><input className="inp" type="password" autoComplete="new-password" value={pw.next} onChange={(e) => setPw({ ...pw, next: e.target.value })} /></label>
                 <button className="new" disabled={!pw.cur || !pw.next} onClick={changePassword}>Update password</button>
               </div>
               <div className="panel">
@@ -899,7 +901,8 @@ function App() {
         </aside>
       </div>
 
-      <nav className="tabbar">
+      {/* On phones an open chat is full screen: hide the tab bar so it never covers the composer. */}
+      <nav className={"tabbar" + (page === "messages" && chat ? " hide" : "")}>
         {nav.map((n) => (
           <button key={n.id} className={page === n.id ? "on" : ""} onClick={() => goPage(n.id)}>
             <span><Icon n={n.icon} s={22} />{n.badge > 0 && <i>{n.badge}</i>}</span>{n.label.replace("My ", "").replace("News ", "")}
