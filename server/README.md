@@ -47,5 +47,5 @@ Every body, query and URL parameter is validated with zod. Lists that page send 
 **Ops** — `GET /healthz` (process alive) · `GET /readyz` (Postgres + Redis reachable, 503 while shutting down)
 
 ## Database
-Migrations are plain SQL files in `db/migrations`, applied in order once (`schema_migrations` table, advisory lock so several replicas can start together). Add a change as the next number, e.g. `004_add_reports.sql`, never edit an applied file.
+Migrations are plain SQL files in `db/migrations`, applied in order once (`schema_migrations` table, advisory lock so several API instances can start together). Add a change as the next number, e.g. `004_add_reports.sql`, never edit an applied file.
 `npm run migrate` applies them by hand; the API also runs them at start.
