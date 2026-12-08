@@ -5,3 +5,6 @@ dist
 server/data/
 
 .env
+
+# local uploads (dev)
+storage/
