@@ -145,7 +145,9 @@ test('demo mode returns the verification link instead of e-mailing it', async ()
   const cfg = require('../config');
   cfg.DEMO_MODE = true;
   try {
-    assert.equal((await call('GET', '/config')).body.demoMode, true);
+    const conf = (await call('GET', '/config')).body;
+    assert.equal(conf.demoMode, true);
+    assert.ok(Array.isArray(conf.openDomains));
     const r = await call('POST', '/auth/signup', { body: { name: 'Demo', email: 'demomode@horizon.edu', password: 'secret123', role: 'student', detail: 'CS' } });
     assert.equal(r.status, 201);
     assert.match(r.body.demoVerifyLink, /^\/\?verify=[A-Za-z0-9_-]{43}$/);
