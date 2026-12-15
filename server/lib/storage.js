@@ -1,6 +1,7 @@
 'use strict';
 // Storage adapter for uploaded files.
 //   S3_BUCKET set -> S3 / Cloudflare R2 (S3_ENDPOINT, S3_PUBLIC_URL, keys)
+//   STORAGE=db    -> PostgreSQL table "files" (free hosts with no persistent disk), served at /uploads/<name>
 //   otherwise     -> local disk in UPLOAD_DIR (outside the app folder), served at /uploads/<name>
 // Names are random (32 hex) + a fixed extension: the user's file name is never used.
 const fs = require('node:fs');
@@ -48,6 +49,23 @@ function s3Adapter() {
   };
 }
 
-const storage = cfg.S3.bucket ? s3Adapter() : local;
+const db = {
+  kind: 'db',
+  init() {},
+  async put(name, buf, contentType) {
+    const { q } = require('../db/pool');
+    await q.run('INSERT INTO files (name, mime, data, created_at) VALUES ($1,$2,$3,$4)', [name, contentType, buf, Date.now()]);
+    return `/uploads/${name}`;
+  },
+  async remove(url) {
+    const m = /^\/uploads\/([^/]+)$/.exec(String(url));
+    if (m && NAME_RE.test(m[1])) await require('../db/pool').q.run('DELETE FROM files WHERE name = $1', [m[1]]).catch(() => {});
+  },
+  async get(name) {
+    return require('../db/pool').q.get('SELECT mime, data FROM files WHERE name = $1', [name]);
+  },
+};
+
+const storage = cfg.STORAGE === 'db' ? db : cfg.STORAGE === 's3' || cfg.S3.bucket ? s3Adapter() : local;
 storage.init();
 module.exports = { storage, NAME_RE };

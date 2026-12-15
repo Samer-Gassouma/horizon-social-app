@@ -47,6 +47,8 @@ const cfg = {
     accessKeyId: env.S3_ACCESS_KEY_ID || '',
     secretAccessKey: env.S3_SECRET_ACCESS_KEY || '',
   },
+  // Where uploads go: 'local' (disk), 's3' (S3 / R2, default when S3_BUCKET is set) or 'db' (PostgreSQL, for free hosts without a disk)
+  STORAGE: env.STORAGE || (env.S3_BUCKET ? 's3' : 'local'),
   MODERATION_PROVIDER: env.MODERATION_PROVIDER || 'none', // none | nsfwjs
 
   // Mail
@@ -56,6 +58,9 @@ const cfg = {
   DIST_DIR: path.resolve(__dirname, '..', 'dist'),
   SERVE_STATIC: env.SERVE_STATIC !== '0', // nginx serves the build in docker-compose
   SEED_DEMO: env.SEED_DEMO === '1',
+  // DEMO_MODE=1: no e-mail is sent; the verification link is returned to the browser and shown on screen.
+  // For classroom demos only. Never turn it on for real users.
+  DEMO_MODE: env.DEMO_MODE === '1',
 
   // Sign-up rule: the e-mail domain decides the role (granted after the e-mail is verified).
   //   @horizon-university.tn -> student;  @horizon-tech.tn -> teacher or staff (their choice).

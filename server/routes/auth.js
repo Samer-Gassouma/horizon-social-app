@@ -28,17 +28,22 @@ async function sendVerification(user) {
     await db.run('INSERT INTO email_verifications (token_hash, user_id, expires_at, created_at) VALUES ($1,$2,$3,$4)',
       [tokens.sha256(token), user.id, now() + cfg.VERIFY_TTL_MS, now()]);
   });
+  if (cfg.DEMO_MODE) { log.info({ to: user.email }, 'demo mode: verification link returned to the client'); return `/?verify=${token}`; }
   const link = `${cfg.APP_URL}/?verify=${token}`;
   try { await mailer.send(mailer.verificationEmail(user, link)); } catch (err) { log.error({ err: err.message }, 'verification e-mail failed'); }
+  return null;
 }
 
 /** Access token in the body, refresh token in the httpOnly cookie. */
-async function startSession(req, res, user, status = 200) {
+async function startSession(req, res, user, status = 200, extra = {}) {
   tokens.setRefreshCookie(res, await tokens.issueRefresh(user.id, req.get('user-agent')));
-  res.status(status).json({ token: tokens.signAccess(user), expiresIn: cfg.ACCESS_TTL_SEC, user: M.userSelf(user) });
+  res.status(status).json({ token: tokens.signAccess(user), expiresIn: cfg.ACCESS_TTL_SEC, user: M.userSelf(user), ...extra });
 }
 
 module.exports = (add) => {
+  // Public settings the sign-in page needs (no secrets).
+  add('GET', '/config', { auth: false }, (_req, res) => res.json({ demoMode: cfg.DEMO_MODE }));
+
   add('POST', '/auth/signup', {
     auth: false, rate: 'auth',
     schema: { body: z.object({ name: text('Name', { required: true, max: 100 }), email: email(), password: password(), role: z.any().optional(), detail: text('Major / role / speciality', { required: true, max: 100 }) }) },
@@ -62,8 +67,8 @@ module.exports = (add) => {
       );
     } catch (e) { if (isUnique(e)) throw new HttpError(409, 'This email is already registered.'); throw e; }
     user = await M.getUser(user.id);
-    await sendVerification(user);
-    await startSession(req, res, user, 201);
+    const demoLink = await sendVerification(user);
+    await startSession(req, res, user, 201, demoLink ? { demoVerifyLink: demoLink } : {});
   });
 
   // The e-mail link opens the app (/?verify=<token>), which posts the token here.
@@ -85,8 +90,8 @@ module.exports = (add) => {
 
   add('POST', '/auth/verify/resend', { rate: 'auth', verified: false }, async (req, res) => {
     if (req.user.email_verified_at) throw bad('Your e-mail is already confirmed.');
-    await sendVerification(req.user);
-    res.json({ sent: true });
+    const demoLink = await sendVerification(req.user);
+    res.json({ sent: true, ...(demoLink ? { demoVerifyLink: demoLink } : {}) });
   });
 
   add('POST', '/auth/signin', { auth: false, rate: 'auth', schema: { body: z.object({ email: email(), password: anyPassword() }) } }, async (req, res) => {

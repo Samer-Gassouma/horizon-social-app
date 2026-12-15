@@ -12,7 +12,7 @@ const log = require('./lib/logger');
 const rate = require('./lib/ratelimit');
 const redis = require('./lib/redis');
 const { pool } = require('./db/pool');
-const { NAME_RE } = require('./lib/storage');
+const { NAME_RE, storage } = require('./lib/storage');
 const { HttpError } = require('./lib/errors');
 const { buildRouter } = require('./routes');
 
@@ -40,13 +40,13 @@ function createApp() {
   }));
 
   /* ---------- health (for docker / load balancers) ---------- */
-  app.get('/healthz', (_req, res) => res.json({ ok: true })); // the process is alive
+  app.get('/healthz', (_req, res) => res.json({ ok: true, uptimeSec: Math.round(process.uptime()) })); // the process is alive
   app.get('/readyz', async (_req, res) => { // ready to take traffic
     if (state.shuttingDown) return res.status(503).json({ ok: false, reason: 'shutting down' });
     try {
       await pool.query('SELECT 1');
       if (!(await redis.ping())) throw new Error('redis');
-      res.json({ ok: true });
+      res.json({ ok: true, db: 'up', redis: redis.memory ? 'in-memory' : 'up', storage: storage.kind, demoMode: cfg.DEMO_MODE });
     } catch { res.status(503).json({ ok: false }); }
   });
 
@@ -71,6 +71,14 @@ function createApp() {
     if (!NAME_RE.test(req.path.slice(1))) return res.status(404).type('text').send('Not found');
     res.set({ 'Content-Security-Policy': "default-src 'none'; sandbox", 'Cross-Origin-Resource-Policy': 'same-origin' });
     next();
+  }, async (req, res, next) => {
+    if (storage.kind !== 'db') return next();
+    try {
+      const f = await storage.get(req.path.slice(1));
+      if (!f) return res.status(404).type('text').send('Not found');
+      res.set({ 'Content-Type': f.mime, 'Cache-Control': 'public, max-age=31536000, immutable', 'X-Content-Type-Options': 'nosniff' });
+      res.send(f.data);
+    } catch (e) { next(e); }
   }, express.static(cfg.UPLOAD_DIR, { index: false, dotfiles: 'deny', immutable: true, maxAge: '365d', fallthrough: false }));
 
   /* ---------- built frontend (when not behind nginx) ---------- */
