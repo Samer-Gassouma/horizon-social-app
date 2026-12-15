@@ -26,11 +26,11 @@ async function storeMedia(media, userId) {
   } catch (e) { await Promise.all(stored.map(uploads.removeUpload)); throw e; }
 }
 
-async function insertPost(authorId, { text, media, sharedFrom, space }) {
+async function insertPost(authorId, { text, media, sharedFrom, space, announcement = false }) {
   const row = await q.get(
-    `INSERT INTO posts (author_id, text, media_type, media_src, media_poster, media_ratio, shared_from, space_type, space_id, created_at)
-     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) RETURNING *`,
-    [authorId, text, media && media.type, media && media.src, media && media.poster, media && media.ratio, sharedFrom || null, space ? space.type : null, space ? space.id : null, Date.now()],
+    `INSERT INTO posts (author_id, text, media_type, media_src, media_poster, media_ratio, shared_from, space_type, space_id, announcement, created_at)
+     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11) RETURNING *`,
+    [authorId, text, media && media.type, media && media.src, media && media.poster, media && media.ratio, sharedFrom || null, space ? space.type : null, space ? space.id : null, !!announcement, Date.now()],
   );
   return (await M.hydratePosts([row]))[0];
 }

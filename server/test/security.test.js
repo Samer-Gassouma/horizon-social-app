@@ -125,6 +125,36 @@ test('role middleware: only admins create communities', async () => {
   assert.equal(c.body.name, 'Robotics');
 });
 
+test('announcements: only teachers and staff publish them, and every user sees them', async () => {
+  const st = await signup('Anis', 'anis@horizon.edu');
+  const denied = await call('POST', '/posts', { token: st.token, body: { text: 'Free pizza', announcement: true } });
+  assert.equal(denied.status, 403);
+  const tea = await signup('Prof', 'prof@horizon.edu', { role: 'teacher', detail: 'Networks' });
+  const ok = await call('POST', '/posts', { token: tea.token, body: { text: 'Exam moved to Monday', announcement: true } });
+  assert.equal(ok.status, 201);
+  assert.equal(ok.body.announcement, true);
+  const plain = await call('POST', '/posts', { token: tea.token, body: { text: 'Only for my connections' } });
+  assert.equal(plain.body.announcement, false);
+  // the student is not connected to the teacher: sees the announcement, not the normal post
+  const feed = (await call('GET', '/posts?limit=50', { token: st.token })).body;
+  assert.ok(feed.some((p) => p.id === ok.body.id));
+  assert.ok(!feed.some((p) => p.id === plain.body.id));
+});
+
+test('demo mode returns the verification link instead of e-mailing it', async () => {
+  const cfg = require('../config');
+  cfg.DEMO_MODE = true;
+  try {
+    assert.equal((await call('GET', '/config')).body.demoMode, true);
+    const r = await call('POST', '/auth/signup', { body: { name: 'Demo', email: 'demomode@horizon.edu', password: 'secret123', role: 'student', detail: 'CS' } });
+    assert.equal(r.status, 201);
+    assert.match(r.body.demoVerifyLink, /^\/\?verify=[A-Za-z0-9_-]{43}$/);
+    const v = await call('POST', '/auth/verify', { body: { token: r.body.demoVerifyLink.split('=')[1] } });
+    assert.equal(v.status, 200);
+    assert.equal(v.body.user.verified, true);
+  } finally { cfg.DEMO_MODE = false; }
+});
+
 test('rate limit per IP on auth endpoints, with Retry-After', async () => {
   rate.configure({ auth: 3 });
   const codes = [];
@@ -195,7 +225,7 @@ test('feed and messages use cursor pagination', async () => {
   let cursor = '';
   for (let page = 0; page < 5; page++) {
     const r = await call('GET', `/posts?limit=2${cursor ? '&cursor=' + cursor : ''}`, { token: a.token });
-    seen.push(...r.body.map((p) => p.text));
+    seen.push(...r.body.filter((p) => !p.announcement).map((p) => p.text)); // campus announcements from other tests are also in the feed
     cursor = r.headers.get('x-next-cursor');
     if (!cursor) break;
   }

@@ -19,6 +19,24 @@ End-to-end check of a running stack (signup → verify → login → refresh →
 node scripts/smoke.mjs
 ```
 
+## Free online demo (one container)
+
+The demo runs as **one Docker web service on Render's free plan** with a **free Neon PostgreSQL** database.
+`deploy/render.Dockerfile` builds the React app and starts the Node API, which also serves the frontend, so there is one URL and no CORS setup.
+On free hosting:
+
+- **No Redis**: without `REDIS_URL` the API uses its in-memory store (rate limits, SSE tickets, real-time fan-out). That is fine for one instance.
+- **Uploads in PostgreSQL** (`STORAGE=db`): Render's free disk is wiped on every restart, so pictures go into a `files` table instead.
+- **Demo mode** (`DEMO_MODE=1`): no e-mail is sent. After sign-up the "Check your inbox" screen shows the confirmation link the e-mail would contain. Only for demos. Turn it off and set `RESEND_API_KEY` for real users.
+
+Environment on the service: `DATABASE_URL` (Neon, `sslmode=require`), `JWT_SECRET`, `APP_URL` (the public URL), `SEED_DEMO=1`, `DEMO_MODE=1`, `OPEN_DOMAINS=horizon.edu`, `PG_POOL_MAX=5`. `render.yaml` describes the same service as a Render Blueprint.
+
+Check a deployed instance end to end (health, sign-up, verification, login, refresh, post, like, comment, community, real-time message; the two test accounts delete themselves):
+```bash
+BASE=https://<your-service>.onrender.com node scripts/smoke.mjs
+```
+Free services sleep after 15 minutes without traffic, and the first request then takes about a minute. Open `/healthz` a couple of minutes before a demo.
+
 ## Local development (hot reload)
 
 ```bash
@@ -32,7 +50,7 @@ npm run dev            # Vite on http://localhost:5173 (proxies /api and /upload
 |---|---|
 | `npm run migrate` | apply new SQL migrations (`server/db/migrations`) |
 | `npm run seed` | demo data into an empty database |
-| `npm test` | 25 API tests (needs Postgres: `TEST_DATABASE_URL`, optional `REDIS_URL`) |
+| `npm test` | 27 API tests (needs Postgres: `TEST_DATABASE_URL`, optional `REDIS_URL`) |
 | `npm run lint` | ESLint |
 | `npm run build` | production frontend in `dist/` |
 
@@ -80,6 +98,7 @@ All settings are environment variables; see [`.env.example`](.env.example) for t
 
 - **Sign-up rule**: the school e-mail domain decides the role (`@horizon-university.tn` → student, `@horizon-tech.tn` → teacher or staff). The role is granted **only after the e-mail is confirmed** (single-use link, 24 h, only its SHA-256 is stored). Until then the account can only see its own status.
 - **Verified badge**: shown next to the role for every user with a confirmed school e-mail.
+- **Announcements (RBAC)**: teachers, staff and admins can tick "Announcement" when posting; the post then reaches every feed on campus, not only their connections. Students get a 403 if they try.
 - **Sessions**: 15-minute JWT access token kept in memory by the app (not in localStorage). Refresh token in an `httpOnly`, `Secure`, `SameSite=Strict` cookie scoped to `/api/auth`, stored hashed, **rotated on every use**; re-using an old one revokes the whole session (theft detection). "Log out everywhere" and password changes revoke every token.
 - **Passwords**: scrypt with a random salt; constant-time compare; same timing for unknown e-mails.
 - **Brute force**: per-IP limits (all API calls; stricter on sign-in / sign-up / verify) and a 15-minute lock after 5 wrong passwords on one account. Shared through Redis, so they hold across API instances.

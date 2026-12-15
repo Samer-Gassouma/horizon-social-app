@@ -188,14 +188,14 @@ button:focus-visible{outline:3px solid rgba(43,123,240,.5);outline-offset:2px}
 .row{display:flex;align-items:center;gap:10px;padding:7px 0}
 .row .grow{flex:1;min-width:0}.row strong{display:block;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .link-row{width:100%;text-align:left;border-radius:14px;padding:7px 8px}.link-row:hover{background:var(--tint)}
-.mbox{display:grid;grid-template-columns:270px 1fr;gap:16px;min-height:560px}
+.mbox{display:grid;grid-template-columns:240px minmax(0,1fr);gap:16px;min-height:560px}
 .mlist .feed-head{margin-bottom:10px}
 .conv{display:flex;align-items:center;gap:10px;width:100%;padding:10px;border-radius:16px;text-align:left}
 .conv:hover,.conv.on{background:var(--tint)}
 .conv .grow{flex:1;min-width:0}.conv strong{display:block;font-size:14px}
 .conv .grow span{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .ubadge{background:var(--accent);color:#fff;font-size:11px;min-width:20px;height:20px;border-radius:10px;display:grid;place-items:center;padding:0 6px}
-.thread{display:flex;flex-direction:column;background:var(--post-bg);border:none;border-radius:20px;padding:14px;height:600px;box-shadow:var(--shadow-nm)}
+.thread{min-width:0;display:flex;flex-direction:column;background:var(--post-bg);border:none;border-radius:20px;padding:14px;height:600px;box-shadow:var(--shadow-nm)}
 .thead{display:flex;align-items:center;gap:10px;padding-bottom:12px;border-bottom:1px solid var(--line);margin-bottom:10px}
 .back{display:none;color:var(--accent);padding:0 6px 0 0}
 .tmsgs{flex:1;overflow-y:auto;display:flex;flex-direction:column;gap:8px;padding:4px 2px}
@@ -208,7 +208,7 @@ button:focus-visible{outline:3px solid rgba(43,123,240,.5);outline-offset:2px}
 .toast{position:fixed;top:20px;left:50%;transform:translateX(-50%);background:var(--toast-bg);color:#fff;font-weight:600;padding:12px 22px;border-radius:999px;font-size:14px;z-index:50;box-shadow:0 14px 30px -10px rgba(20,34,77,.5)}
 .tabbar{display:none}
 
-@media(max-width:1100px){.layout{grid-template-columns:1fr}.side{min-height:0}.search{display:none}}
+@media(max-width:1100px){.layout{grid-template-columns:minmax(0,1fr)}.side{min-height:0}.search{display:none}}
 @media(max-width:900px){.auth{grid-template-columns:1fr;gap:20px;min-height:0;padding-top:20px}.hero h1{font-size:36px}}
 @media(max-width:768px){
  .app{padding:12px 16px 96px}
@@ -250,7 +250,7 @@ button:focus-visible{outline:3px solid rgba(43,123,240,.5);outline-offset:2px}
 .invites h3{font-size:15px;margin-bottom:6px;display:flex;align-items:center;gap:8px}
 .count{background:var(--accent);color:#fff;font-size:11px;min-width:20px;height:20px;border-radius:10px;display:grid;place-items:center;padding:0 6px}
 .inv{display:flex;align-items:center;gap:12px;padding:10px 0;flex-wrap:wrap}.inv+.inv{border-top:1px solid var(--line)}
-.inv .grow{flex:1;min-width:150px}.inv .grow .uname{display:block}.inv .grow span{display:block}
+.inv .grow{flex:1;min-width:150px}.inv .grow .uname{display:block}.inv .grow>span{display:block}.inv .grow span.inv-detail{display:inline}
 @media(prefers-reduced-motion:reduce){.live::before,.post.fresh{animation:none}}
 
 /* ---------- phones (≤ 600px): compact, readable, one column ---------- */
@@ -332,3 +332,23 @@ button:focus-visible{outline:3px solid rgba(43,123,240,.5);outline-offset:2px}
 @media(max-width:600px){
  .inv .grow span.inv-detail{display:none} /* "Teacher · 1h ago" fits on one line next to the buttons */
 }
+/* demo mode: verification link shown instead of e-mailed */
+.demo-mail{border:1.5px dashed var(--accent);border-radius:14px;padding:12px 14px;margin:6px 0 10px;background:var(--tint)}
+.demo-mail-tag{display:inline-block;font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--accent-d);margin-bottom:4px}
+.demo-mail p{margin-bottom:8px}
+.auth-card a.new.wide.demo-link{display:block;text-align:center;text-decoration:none;padding:13px}
+/* campus announcements (teachers, staff) */
+.post.announcement{border:1.5px solid #f4c84a;background:linear-gradient(180deg,#fffaf0 0,var(--post-bg) 120px)}
+[data-theme="dark"] .post.announcement{background:linear-gradient(180deg,#2c2a1e 0,var(--post-bg) 120px)}
+.ann-tag{display:inline-block;font-size:11.5px;font-weight:700;color:#9a6a00;background:#fff1c7;border-radius:999px;padding:3px 10px;margin-bottom:10px}
+.announce-toggle{display:inline-flex;align-items:center;gap:6px;cursor:pointer;user-select:none}
+.announce-toggle input{width:14px;height:14px;accent-color:var(--accent)}
+.announce-toggle.on{background:#fff1c7;color:#9a6a00}
+
+/* profile header: keep the name on one line, push the buttons under it when space runs out */
+.prof h2{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+@media(max-width:600px){.prof>div[style]{min-width:0!important}}
+
+/* post header: long names wrap instead of pushing the menu out of the card */
+.post-head>div:not(.pmenu){min-width:0;flex:1}
+.post-user{flex-wrap:wrap;row-gap:4px}

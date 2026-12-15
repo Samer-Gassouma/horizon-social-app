@@ -124,7 +124,6 @@ function App() {
     setInvites(r);
   };
   const loadDirectory = async () => { const l = await get('/users?limit=60'); remember(l); setDirectory(l); };
-  const refreshNetwork = () => run(() => Promise.all([loadConns(), loadInvites(), loadDirectory()]));
   const loadConvs = async () => { const r = await get('/conversations'); remember(r.conversations.map((c) => c.user)); setConvs(r.conversations); };
   const loadCommunities = async () => setCommunities(await get('/communities'));
   const loadGroups = async () => { const l = await get('/groups'); ensureUsers(l.flatMap((g) => g.members)); setGroups(l); };
@@ -159,7 +158,8 @@ function App() {
     // Silent sign-in from the httpOnly refresh cookie (no token is kept in localStorage).
     confirm.then(() => refreshSession()).then((r) => { if (r) { remember(r.user); setMe(r.user); } }).finally(() => setBooting(false));
   }, []);
-  const startSession = (r, first, msg) => { setToken(r.token); remember(r.user); setMe(r.user); setPage(first); setToast(msg); };
+  const [demoLink, setDemoLink] = useState(null); // DEMO_MODE only: verification link shown on screen instead of e-mailed
+  const startSession = (r, first, msg) => { setToken(r.token); remember(r.user); setMe(r.user); setPage(first); setToast(msg); setDemoLink(r.demoVerifyLink || null); };
   const signIn = async ({ email, password }) => {
     try { startSession(await post('/auth/signin', { email: email.trim(), password }), "feed", "Signed in"); }
     catch (e) { return e.message; }
@@ -167,7 +167,7 @@ function App() {
   const signUp = async (f) => {
     try {
       startSession(await post('/auth/signup', { name: f.name.trim(), email: f.email.trim(), password: f.password, role: f.role, detail: f.detail.trim() }),
-        "profile", "Account created. Check your school e-mail to confirm it.");
+        "profile", "Account created. Confirm your school e-mail to continue.");
     } catch (e) { return e.message; }
   };
 
@@ -342,10 +342,10 @@ function App() {
     if (tab === "all" || tab === me.role) setPosts((ps) => [p, ...ps]);
     setMine((ps) => [p, ...ps]);
   };
-  const add = async (text, media) => {
+  const add = async (text, media, announcement = false) => {
     try {
-      const p = await post('/posts', { text, media: await mediaPayload(media) });
-      addToFeed(p); setToast("Posted"); return true;
+      const p = await post('/posts', { text, media: await mediaPayload(media), ...(announcement ? { announcement: true } : {}) });
+      addToFeed(p); setToast(announcement ? "Announcement published to the whole campus" : "Posted"); return true;
     } catch (e) { setToast(e.message); return false; }
   };
   const postToSpace = async (text, media) => {
@@ -438,7 +438,7 @@ function App() {
     return (
       <div className="app">
         {toast && <div className="toast" role="status">{toast}</div>}
-        <VerifyEmail me={me} notify={setToast} onSignOut={signOut} onVerified={(u) => { remember(u); setMe(u); setToast("E-mail confirmed. Welcome to Horizon!"); }} />
+        <VerifyEmail me={me} demoLink={demoLink} setDemoLink={setDemoLink} notify={setToast} onSignOut={signOut} onVerified={(u) => { remember(u); setMe(u); setToast("E-mail confirmed. Welcome to Horizon!"); }} />
       </div>
     );
 
@@ -541,7 +541,7 @@ function App() {
             <>
               <div className="feed-head"><h2>News Feed</h2><span className="live">Live</span></div>
               {invitesBlock}
-              <Compose me={me} onPost={add} notify={setToast} />
+              <Compose me={me} onPost={add} notify={setToast} allowAnnounce />
               <div className="tabs">
                 {[["all", "All"], ["student", "Students"], ["teacher", "Teachers"], ["staff", "Staff"]].map(([k, l]) => (
                   <button key={k} className={tab === k ? "on" : ""} onClick={() => setTab(k)}>{l}</button>
@@ -797,7 +797,7 @@ function App() {
               <button className="mini on" style={{ marginBottom: 16 }} onClick={() => setPage("people")}><Icon n="back" s={14} /> Back</button>
               <div className="prof">
                 <Avatar u={vu} size={84} />
-                <div style={{ flex: 1, minWidth: 0 }}>
+                <div style={{ flex: 1, minWidth: 240 }}>
                   <h2>{vu.name}</h2>
                   <Role r={vu.role} v={vu.verified} />
                   <div className="muted" style={{ marginTop: 6 }}>{ROLES[vu.role].field}: {vu.detail || "—"}</div>
@@ -823,7 +823,7 @@ function App() {
                   <button className="cam" onClick={() => photoRef.current.click()} aria-label="Change photo"><Icon n="camera" s={14} /></button>
                   <input ref={photoRef} type="file" accept="image/*" hidden onChange={changePhoto} />
                 </div>
-                <div style={{ flex: 1, minWidth: 0 }}>
+                <div style={{ flex: 1, minWidth: 240 }}>
                   <h2>{me.name}</h2>
                   <Role r={me.role} v={me.verified} />
                   <div className="muted" style={{ marginTop: 6 }}>{ROLES[me.role].field}: {me.detail || "—"}</div>

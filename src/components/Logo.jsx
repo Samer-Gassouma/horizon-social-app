@@ -6,7 +6,5 @@ const Logo = ({ h = 72 }) => (
   </div>
 );
 /* Posts use two formats only: 4:5 portrait (1080x1350) and 5:4 landscape (1350x1080). */
-/* The page keeps lbRef.open pointing at the app's lightbox setter, so Media can open it from anywhere. */
-const lbRef = { open: () => {} };
 
 export default Logo
