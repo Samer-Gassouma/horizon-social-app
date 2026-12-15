@@ -223,9 +223,9 @@ button:focus-visible{outline:3px solid rgba(43,123,240,.5);outline-offset:2px}
  .feed-head h2{font-size:20px}
  .tabs{gap:18px}
  .post{padding:14px}
- .people{grid-template-columns:1fr}
+ .people{grid-template-columns:minmax(0,1fr)}
  .prof{gap:14px}.pbtns{flex-basis:100%}
- .mbox{grid-template-columns:1fr;min-height:0}
+ .mbox{grid-template-columns:minmax(0,1fr);min-height:0}
  .mbox.open .mlist{display:none}.mbox:not(.open) .thread{display:none}
  .back{display:block}
  .thread{height:calc(100vh - 240px);min-height:420px}
