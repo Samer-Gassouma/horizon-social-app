@@ -3,8 +3,12 @@ import { pickMedia } from '../lib/util'
 import Avatar from './Avatar'
 import Icon from './Icon'
 
-function Compose({ me, onPost, notify }) {
+const ANNOUNCERS = ['teacher', 'staff', 'admin'];
+
+function Compose({ me, onPost, notify, allowAnnounce = false }) {
   const [t, setT] = useState("");
+  const [announce, setAnnounce] = useState(false);
+  const canAnnounce = allowAnnounce && ANNOUNCERS.includes(me.role);
   const [media, setMedia] = useState(null);
   const fileRef = useRef(null);
   const pick = async (e) => {
@@ -20,8 +24,8 @@ function Compose({ me, onPost, notify }) {
     if (busy || (!t.trim() && !media)) return;
     setBusy(true);
     try {
-      const ok = await onPost(t.trim(), media);
-      if (ok !== false) { setT(""); setMedia(null); }
+      const ok = await onPost(t.trim(), media, canAnnounce && announce);
+      if (ok !== false) { setT(""); setMedia(null); setAnnounce(false); }
     } finally { setBusy(false); }
   };
   return (
@@ -42,6 +46,11 @@ function Compose({ me, onPost, notify }) {
                 <button type="button" className="mini" onClick={() => fileRef.current.click()}><Icon n="image" s={15} /> Photo / Reel</button>
                 <input ref={fileRef} type="file" accept="image/*,video/*" hidden onChange={pick} />
               </>
+            )}
+            {canAnnounce && (
+              <label className={"mini announce-toggle" + (announce ? " on" : "")} title="Visible in everyone's feed">
+                <input type="checkbox" checked={announce} onChange={(e) => setAnnounce(e.target.checked)} /> 📢 Announcement
+              </label>
             )}
             <small className="muted">{t.length}/500</small>
           </span>

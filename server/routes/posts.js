@@ -7,6 +7,7 @@ const M = require('../models');
 const { isMember, storeMedia, insertPost, postPage, pageWhere, sendPosts } = require('./shared');
 
 const textPost = () => text('Text', { max: 5000 });
+const ANNOUNCERS = ['teacher', 'staff', 'admin'];
 
 async function getPost(id) { const p = await q.get('SELECT * FROM posts WHERE id = $1', [id]); if (!p) throw notFound(); return p; }
 /** Posts in a community/group are only reachable by its members. */
@@ -22,7 +23,7 @@ async function canModerate(p, uid) {
 const likesOf = async (id) => (await q.all('SELECT user_id FROM post_likes WHERE post_id = $1 ORDER BY created_at, user_id', [id])).map((r) => r.user_id);
 
 module.exports = (add) => {
-  // The feed: my posts + my connections' posts, newest first, cursor pagination.
+  // The feed: my posts + my connections' posts + campus announcements, newest first, cursor pagination.
   add('GET', '/posts', { schema: { query: postPage } }, async (req, res) => {
     const { role, limit } = req.v.query;
     const args = [req.user.id];
@@ -33,13 +34,15 @@ module.exports = (add) => {
     const rows = await q.all(
       `SELECT p.* FROM posts p
        WHERE p.space_id IS NULL AND ${pg.sql} ${roleSql}
-         AND p.author_id IN (SELECT $1::bigint UNION ALL SELECT CASE WHEN a = $1 THEN b ELSE a END FROM connections WHERE a = $1 OR b = $1)
+         AND (p.announcement OR p.author_id IN (SELECT $1::bigint UNION ALL SELECT CASE WHEN a = $1 THEN b ELSE a END FROM connections WHERE a = $1 OR b = $1))
        ORDER BY p.created_at DESC, p.id DESC LIMIT $${args.length}`, args);
     await sendPosts(res, rows, limit);
   });
 
-  add('POST', '/posts', { limit: 'media', schema: { body: z.object({ text: textPost(), media: media(), sharedFrom: z.coerce.number().int().positive().nullish().catch(-1) }) } }, async (req, res) => {
+  add('POST', '/posts', { limit: 'media', schema: { body: z.object({ text: textPost(), media: media(), sharedFrom: z.coerce.number().int().positive().nullish().catch(-1), announcement: z.boolean().optional() }) } }, async (req, res) => {
     const b = req.v.body;
+    // RBAC: only teachers, staff and admins may publish to the whole campus
+    if (b.announcement && !ANNOUNCERS.includes(req.user.role)) throw new HttpError(403, 'Only teachers and staff can post announcements.');
     let sharedFrom = null;
     if (b.sharedFrom !== undefined && b.sharedFrom !== null) {
       const target = b.sharedFrom > 0 && (await q.get('SELECT id, shared_from, space_id FROM posts WHERE id = $1', [b.sharedFrom]));
@@ -49,7 +52,7 @@ module.exports = (add) => {
     }
     if (!b.text && !b.media && !sharedFrom) throw bad('Write something or add a photo/video.');
     const stored = await storeMedia(b.media, req.user.id);
-    res.status(201).json(await insertPost(req.user.id, { text: b.text, media: stored, sharedFrom }));
+    res.status(201).json(await insertPost(req.user.id, { text: b.text, media: stored, sharedFrom, announcement: !!b.announcement && !sharedFrom }));
   });
 
   add('GET', '/posts/:id', { schema: { params: P.id } }, async (req, res) => res.json((await M.hydratePosts([await visiblePost(req)]))[0]));

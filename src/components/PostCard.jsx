@@ -1,4 +1,4 @@
-import React, { useState, useRef } from 'react'
+import React, { useState } from 'react'
 import Avatar from './Avatar'
 import { timeAgo } from '../lib/util'
 import Icon from './Icon'
@@ -21,7 +21,8 @@ function PostCard({ p, byId, meId, act, fresh, onUser, canMod = false }) {
   const shares = p.shares || 0;
   const send = () => { if (d.trim()) { act.comment(p.id, d.trim()); setD(""); } };
   return (
-    <article className={"post" + (fresh ? " fresh" : "")}>
+    <article className={"post" + (fresh ? " fresh" : "") + (p.announcement ? " announcement" : "")}>
+      {p.announcement && <div className="ann-tag">📢 Campus announcement</div>}
       <header className="post-head">
         <button className="avbtn" onClick={() => onUser && onUser(a.id)} aria-label={"View " + a.name + "'s profile"}><Avatar u={a} /></button>
         <div>

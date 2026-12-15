@@ -75,6 +75,7 @@ async function hydratePosts(rows) {
     media: mediaOf(r),
     at: r.created_at,
     edited: !!r.edited,
+    announcement: !!r.announcement,
     sharedFrom: r.shared_from || null,
     original: r.shared_from ? originals.get(r.shared_from) || null : null,
     space: r.space_type ? { type: r.space_type, id: r.space_id } : null,
