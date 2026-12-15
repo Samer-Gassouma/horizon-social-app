@@ -42,7 +42,7 @@ async function startSession(req, res, user, status = 200, extra = {}) {
 
 module.exports = (add) => {
   // Public settings the sign-in page needs (no secrets).
-  add('GET', '/config', { auth: false }, (_req, res) => res.json({ demoMode: cfg.DEMO_MODE }));
+  add('GET', '/config', { auth: false }, (_req, res) => res.json({ demoMode: cfg.DEMO_MODE, openDomains: cfg.OPEN_DOMAINS }));
 
   add('POST', '/auth/signup', {
     auth: false, rate: 'auth',

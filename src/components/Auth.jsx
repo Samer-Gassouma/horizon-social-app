@@ -1,9 +1,15 @@
 import React, { useState, useRef, useEffect } from 'react'
 import Logo from './Logo'
-import { ROLES, rolesForEmail, DOMAIN_HELP } from '../lib/util'
+import { ROLES, rolesForEmail, DOMAIN_HELP, setOpenDomains } from '../lib/util'
+import { get } from '../api'
 
 function Auth({ onSignIn, onSignUp }) {
   const [mode, setMode] = useState("in");
+  const [conf, setConf] = useState({ demoMode: false, openDomains: [] }); // public server settings
+  useEffect(() => {
+    get('/config').then((c) => { setOpenDomains(c.openDomains); setConf(c); }).catch(() => {});
+  }, []);
+  const help = DOMAIN_HELP + (conf.openDomains.length ? " Demo server: any @" + conf.openDomains[0] + " address also works, and you pick the role." : "");
   const [f, setF] = useState({ name: "", email: "", password: "", role: "student", detail: "" });
   const [err, setErr] = useState("");
   const [busy, setBusy] = useState(false);
@@ -17,7 +23,7 @@ function Auth({ onSignIn, onSignUp }) {
   const submit = async (e) => {
     if (e && e.preventDefault) e.preventDefault();
     if (busy) return;
-    if (mode === "up" && !allowed) return setErr(DOMAIN_HELP);
+    if (mode === "up" && !allowed) return setErr(help);
     if (mode === "up" && !f.name.trim()) return setErr("Enter your full name.");
     if (!/^\S+@\S+\.\S+$/.test(f.email.trim())) return setErr("Enter a valid email address.");
     if (mode === "in" && !f.password) return setErr("Enter your password.");
@@ -49,12 +55,12 @@ function Auth({ onSignIn, onSignUp }) {
             <button type="button" className={mode === "up" ? "on" : ""} onClick={() => go("up")}>Sign up</button>
           </div>
           <h2>{mode === "in" ? "Welcome back" : "Create your profile"}</h2>
-          <p className="muted small" style={{ marginBottom: 12 }}>{mode === "in" ? "Use your Horizon account. Demo server: demo@horizon.edu / horizon123." : "Tell us who you are on campus."}</p>
+          <p className="muted small" style={{ marginBottom: 12 }}>{mode === "in" ? "Use your Horizon account." + (conf.demoMode ? " Demo server: demo@horizon.edu / horizon123." : "") : "Tell us who you are on campus."}</p>
           {mode === "up" && (
             <>
               <label className="fld">Horizon e-mail<input id="f-email" className="inp" type="email" value={f.email} onChange={set("email")} onKeyDown={enter} /></label>
-              {!f.email.includes("@") ? <p className="muted small">{DOMAIN_HELP}</p>
-                : !allowed ? <p className="err">{DOMAIN_HELP}</p>
+              {!f.email.includes("@") ? <p className="muted small">{help}</p>
+                : !allowed ? <p className="err">{help}</p>
                 : allowed.length === 1 ? <p className="small">You will join as a <b>{ROLES[role].label}</b>.</p>
                 : (
                   <div className="seg">

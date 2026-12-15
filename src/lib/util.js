@@ -110,10 +110,15 @@ export async function mediaPayload(m) {
 
 // Same rule as the server: the e-mail domain decides the role.
 export const DOMAIN_HELP = "Use your Horizon e-mail: @horizon-university.tn (students) or @horizon-tech.tn (teachers and staff).";
+// Extra domains where any role is accepted (OPEN_DOMAINS on the server, e.g. the demo domain), loaded from /api/config.
+let openDomains = [];
+export const setOpenDomains = (list) => { openDomains = Array.isArray(list) ? list : []; };
+export const getOpenDomains = () => openDomains;
 export function rolesForEmail(email) {
   const e = (email || "").trim().toLowerCase();
   if (e.endsWith("@horizon-university.tn")) return ["student"];
   if (e.endsWith("@horizon-tech.tn")) return ["teacher", "staff"];
+  if (openDomains.some((d) => e.endsWith("@" + d))) return ["student", "teacher", "staff"];
   return null;
 }
 
