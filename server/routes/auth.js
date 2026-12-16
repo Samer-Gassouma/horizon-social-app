@@ -2,7 +2,7 @@
 const crypto = require('node:crypto');
 const cfg = require('../config');
 const { q, tx, isUnique } = require('../db/pool');
-const { HttpError, bad, now } = require('../lib/errors');
+const { HttpError, bad, notFound, now } = require('../lib/errors');
 const { z, text, email, password, anyPassword, role } = require('../lib/validate');
 const pw = require('../lib/passwords');
 const tokens = require('../lib/tokens');
@@ -83,6 +83,22 @@ module.exports = (add) => {
         `UPDATE users SET email_verified_at = COALESCE(email_verified_at, $1),
                           role = CASE WHEN email = ANY($3::text[]) THEN 'admin' ELSE requested_role END
          WHERE id = $2 RETURNING id`, [now(), v.user_id, cfg.ADMIN_EMAILS]);
+    });
+    await M.forgetUser(user.id);
+    res.json({ verified: true, user: M.userSelf(await M.getUser(user.id)) });
+  });
+
+  // Demo mode only: the "Confirm my e-mail" button confirms the signed-in account straight away,
+  // so the demo does not depend on the link that was shown right after sign-up.
+  add('POST', '/auth/verify/demo-confirm', { rate: 'auth', verified: false }, async (req, res) => {
+    if (!cfg.DEMO_MODE) throw notFound();
+    const user = await tx(async (db) => {
+      const u = await db.get(
+        `UPDATE users SET email_verified_at = COALESCE(email_verified_at, $1),
+                          role = CASE WHEN email = ANY($3::text[]) THEN 'admin' ELSE requested_role END
+         WHERE id = $2 RETURNING id`, [now(), req.user.id, cfg.ADMIN_EMAILS]);
+      await db.run('UPDATE email_verifications SET used_at = $1 WHERE user_id = $2 AND used_at IS NULL', [now(), req.user.id]);
+      return u;
     });
     await M.forgetUser(user.id);
     res.json({ verified: true, user: M.userSelf(await M.getUser(user.id)) });

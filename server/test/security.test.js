@@ -268,3 +268,24 @@ test('real-time events reach a user connected to ANOTHER API instance (Redis pub
     reader.cancel();
   } finally { child.kill('SIGTERM'); }
 });
+
+test('demo mode: the confirm button verifies the signed-in account without the link', async () => {
+  const cfg = require('../config');
+  cfg.DEMO_MODE = true;
+  try {
+    const su = await call('POST', '/auth/signup', { body: { name: 'Btn', email: 'btnconfirm@horizon.edu', password: 'secret123', role: 'teacher', detail: 'CS' } });
+    assert.equal(su.status, 201);
+    assert.equal((await call('POST', '/auth/verify/demo-confirm')).status, 401); // needs to be signed in
+    const v = await call('POST', '/auth/verify/demo-confirm', { token: su.body.token });
+    assert.equal(v.status, 200);
+    assert.equal(v.body.user.verified, true);
+    assert.equal(v.body.user.role, 'teacher');
+    assert.equal((await call('GET', '/auth/me', { token: su.body.token })).body.verified, true);
+    // the link shown at sign-up was used up by the button, opening it again is harmless for the account
+    assert.equal((await call('POST', '/auth/verify', { body: { token: su.body.demoVerifyLink.split('=')[1] } })).status, 400);
+    assert.equal((await call('POST', '/auth/verify/demo-confirm', { token: su.body.token })).status, 200); // idempotent
+    // outside demo mode the endpoint does not exist
+    cfg.DEMO_MODE = false;
+    assert.equal((await call('POST', '/auth/verify/demo-confirm', { token: su.body.token })).status, 404);
+  } finally { cfg.DEMO_MODE = false; }
+});

@@ -151,15 +151,20 @@ function App() {
     // The e-mail link opens /?verify=<token>: confirm it, then clean the URL.
     const params = new URLSearchParams(window.location.search);
     const vt = params.get("verify");
+    let linkError = null;
     const confirm = vt
-      ? post('/auth/verify', { token: vt }).then(() => setToast("E-mail confirmed. Welcome to Horizon!")).catch((e) => setToast(e.message))
+      ? post('/auth/verify', { token: vt }).then(() => setToast("E-mail confirmed. Welcome to Horizon!"))
+        // an old or already used link is fine if the account is confirmed anyway (checked after the refresh below)
+        .catch((e) => { linkError = e.message; })
         .finally(() => window.history.replaceState(null, "", window.location.pathname))
       : Promise.resolve();
     // Silent sign-in from the httpOnly refresh cookie (no token is kept in localStorage).
-    confirm.then(() => refreshSession()).then((r) => { if (r) { remember(r.user); setMe(r.user); } }).finally(() => setBooting(false));
+    confirm.then(() => refreshSession()).then((r) => {
+      if (r) { remember(r.user); setMe(r.user); }
+      if (linkError) setToast(r && r.user && r.user.verified ? "Your e-mail is already confirmed. Welcome to Horizon!" : linkError);
+    }).finally(() => setBooting(false));
   }, []);
-  const [demoLink, setDemoLink] = useState(null); // DEMO_MODE only: verification link shown on screen instead of e-mailed
-  const startSession = (r, first, msg) => { setToken(r.token); remember(r.user); setMe(r.user); setPage(first); setToast(msg); setDemoLink(r.demoVerifyLink || null); };
+  const startSession = (r, first, msg) => { setToken(r.token); remember(r.user); setMe(r.user); setPage(first); setToast(msg); };
   const signIn = async ({ email, password }) => {
     try { startSession(await post('/auth/signin', { email: email.trim(), password }), "feed", "Signed in"); }
     catch (e) { return e.message; }
@@ -438,7 +443,7 @@ function App() {
     return (
       <div className="app">
         {toast && <div className="toast" role="status">{toast}</div>}
-        <VerifyEmail me={me} demoLink={demoLink} setDemoLink={setDemoLink} notify={setToast} onSignOut={signOut} onVerified={(u) => { remember(u); setMe(u); setToast("E-mail confirmed. Welcome to Horizon!"); }} />
+        <VerifyEmail me={me} notify={setToast} onSignOut={signOut} onVerified={(u) => { remember(u); setMe(u); setToast("E-mail confirmed. Welcome to Horizon!"); }} />
       </div>
     );
 
