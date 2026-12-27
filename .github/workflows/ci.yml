@@ -61,6 +61,7 @@ jobs:
           persist-credentials: false
       - run: docker build --target api -t horizon-api:ci .
       - run: docker build --target web -t horizon-web:ci .
+      - run: docker build -f deploy/render.Dockerfile -t horizon-render:ci .
       - name: Scan horizon-api:ci for critical vulnerabilities
         uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         with:
@@ -75,6 +76,17 @@ jobs:
         with:
           scan-type: image
           image-ref: 'horizon-web:ci'
+          scanners: vuln
+          severity: CRITICAL
+          exit-code: '1'
+          version: v0.77.0
+          skip-setup-trivy: true
+          cache: false
+      - name: Scan horizon-render:ci for critical vulnerabilities
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          scan-type: image
+          image-ref: 'horizon-render:ci'
           scanners: vuln
           severity: CRITICAL
           exit-code: '1'

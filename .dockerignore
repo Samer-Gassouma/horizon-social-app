@@ -4,6 +4,8 @@ storage
 server/data
 .env
 .env.*
+**/.env
+**/.env.*
 !.env.example
 .git
 .github
