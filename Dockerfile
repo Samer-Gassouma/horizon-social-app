@@ -25,12 +25,15 @@ ENV NODE_ENV=production HOST=0.0.0.0 PORT=3001 UPLOAD_DIR=/data/uploads SERVE_ST
 COPY --from=deps /app/node_modules ./node_modules
 COPY package.json ./
 COPY server ./server
-RUN mkdir -p /data/uploads && chown -R node:node /data
+RUN rm -rf /usr/local/lib/node_modules/npm \
+    && rm -f /usr/local/bin/npm /usr/local/bin/npx \
+    && mkdir -p /data/uploads \
+    && chown -R node:node /data
 USER node
 EXPOSE 3001
 HEALTHCHECK --interval=10s --timeout=3s --retries=5 CMD wget -qO- http://127.0.0.1:3001/readyz || exit 1
 CMD ["node", "server/index.js"]
 
-FROM nginx:1.27-alpine AS web
+FROM nginx:1.30.9-alpine AS web
 COPY deploy/nginx.conf /etc/nginx/conf.d/default.conf
 COPY --from=build /app/dist /usr/share/nginx/html

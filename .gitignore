@@ -8,3 +8,7 @@ server/data/
 
 # local uploads (dev)
 storage/
+
+coverage/
+.env.*
+!.env.example
